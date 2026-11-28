@@ -1,0 +1,39 @@
+name: bacnet2mqtt
+version: "0.1.0"
+slug: bacnet2mqtt
+description: "Passerelle BACnet/IP vers MQTT avec Home Assistant MQTT Discovery et interface web"
+url: "https://github.com/aghulas/bacnet2mqtt"
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+host_network: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:lan-connect
+services:
+  - "mqtt:want"
+map:
+  - addon_config:rw
+options:
+  log_level: info
+  bacnet_ip: "0.0.0.0/24"
+  bacnet_port: 47808
+  device_id: 99001
+  mqtt_host: ""
+  mqtt_port: 1883
+  mqtt_username: ""
+  mqtt_password: ""
+  discovery_prefix: "homeassistant"
+schema:
+  log_level: list(debug|info|warning|error)
+  bacnet_ip: str
+  bacnet_port: port
+  device_id: int(1,4194302)
+  mqtt_host: str?
+  mqtt_port: port?
+  mqtt_username: str?
+  mqtt_password: password?
+  discovery_prefix: str

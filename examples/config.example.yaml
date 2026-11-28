@@ -1,0 +1,59 @@
+log_level: info
+bacnet_ip: "0.0.0.0/24"
+bacnet_port: 47808
+device_id: 99001
+# bbmd_address: "192.168.10.1:47808"  # Optionnel : traversée de VLAN en Foreign Device
+# fdr_ttl_s: 60
+
+mqtt:
+  host: "core-mosquitto"
+  port: 1883
+  base_topic: "bacnet2mqtt"
+  discovery_prefix: "homeassistant"
+
+profiles:
+  rich-ahu:
+    supports_cov: true
+    supports_rpm: true
+    supports_priority_array: false
+    rules:
+      - match: "analog-value,30589"
+        writable: true
+        min_value: 12.0
+        max_value: 28.0
+      - match: "multi-state-value,1"
+        writable: true
+
+  raw-ventilation:
+    exclude_name_patterns:
+      - "^Reserved_for_future_using"
+    supports_cov: false
+    supports_segmentation: false
+    supports_priority_array: false
+    rpm_batch_size: 8
+    rules:
+      - match: "^Temp"
+        scale: 0.1
+        ignore_values: [65097]
+        unit: "°C"
+        device_class: "temperature"
+        state_class: "measurement"
+      - match: "multi-state-value,301"
+        writable: true
+      - match: "multi-state-value,303"
+        writable: true
+        min_value: 15
+        max_value: 30
+
+devices:
+  - slug: ahu_1
+    device_id: 10207
+    ip: "192.168.1.20"
+    profile: rich-ahu
+    poll_interval_s: 30
+
+  - slug: vmc_2
+    device_id: 20001
+    ip: "192.168.1.21"
+    profile: raw-ventilation
+    poll_interval_s: 30

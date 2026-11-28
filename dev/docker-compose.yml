@@ -1,0 +1,34 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: b2m-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+
+  sim-rich:
+    build: ./simulator
+    container_name: b2m-sim-rich
+    environment:
+      SIM_PROFILE: rich
+      SIM_DEVICE_ID: "10207"
+      SIM_DEVICE_NAME: "Sim-AHU-Rich"
+      SIM_ADDRESS: "0.0.0.0/24:47808"
+    ports:
+      - "47808:47808/udp"
+
+  sim-raw:
+    build: ./simulator
+    container_name: b2m-sim-raw
+    environment:
+      SIM_PROFILE: raw
+      SIM_DEVICE_ID: "20001"
+      SIM_DEVICE_NAME: "Sim-VMC-Raw"
+      SIM_ADDRESS: "0.0.0.0/24:47809"
+    ports:
+      - "47809:47809/udp"
+
+volumes:
+  mosquitto_data:

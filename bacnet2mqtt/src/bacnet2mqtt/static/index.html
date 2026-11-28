@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>bacnet2mqtt</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --border: #334155; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.75rem; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+    .badge.ok { border-color: var(--ok); color: var(--ok); }
+    .badge.cov { border-color: var(--accent); color: var(--accent); }
+    .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 0.6rem; padding: 1rem; cursor: pointer; }
+    .card.active { border-color: var(--accent); }
+    .toolbar { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; }
+    input[type="text"] { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.45rem 0.75rem; min-width: 240px; }
+    button { background: var(--accent); color: #0f172a; border: none; border-radius: 0.4rem; padding: 0.4rem 0.75rem; font-weight: 600; cursor: pointer; }
+    button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 0.6rem; overflow: hidden; }
+    th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { color: var(--muted); font-weight: 600; }
+    .err { color: #f87171; font-size: 0.85rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>bacnet2mqtt</h1>
+    <div id="status-bar" class="badge">Chargement...</div>
+  </header>
+
+  <section id="devices" class="devices"></section>
+
+  <section id="points-section" style="display:none;">
+    <div class="toolbar">
+      <strong id="selected-title"></strong>
+      <input id="search" type="text" placeholder="Filtrer par nom ou object_id..." oninput="loadPoints()" />
+      <button class="secondary" onclick="rescanSelected()">Rescanner</button>
+    </div>
+    <div id="error-msg" class="err"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Objet</th><th>Nom</th><th>HA</th><th>Valeur</th><th>Source</th><th>Exposé</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="points-body"></tbody>
+    </table>
+  </section>
+
+  <script>
+    let selectedSlug = null;
+
+    async function api(path, opts) {
+      const res = await fetch('./' + path.replace(/^\//, ''), opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Erreur API');
+      return data;
+    }
+
+    async function loadStatusAndDevices() {
+      const st = await api('api/status');
+      const bbmd = st.bbmd_address ? ` · BBMD ${st.bbmd_address}` : '';
+      document.getElementById('status-bar').textContent = `v${st.version} · ${st.devices_count} appareils · ${st.points_count} points${bbmd}`;
+
+      const devs = await api('api/devices');
+      const container = document.getElementById('devices');
+      container.innerHTML = '';
+      devs.forEach(d => {
+        const div = document.createElement('div');
+        div.className = 'card' + (d.slug === selectedSlug ? ' active' : '');
+        div.onclick = () => { selectedSlug = d.slug; loadStatusAndDevices(); loadPoints(); };
+        div.innerHTML = `
+          <div><strong>${d.slug}</strong> <span class="badge ${d.cov_active ? 'cov' : ''}">${d.cov_active ? 'COV' : 'Poll'}</span></div>
+          <div style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">ID ${d.device_id} · ${d.address} · profil ${d.profile}</div>
+          <div style="margin-top:0.5rem;font-size:0.85rem;">${d.exposed_count}/${d.points_count} points exposés</div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function loadPoints() {
+      if (!selectedSlug) return;
+      document.getElementById('points-section').style.display = 'block';
+      document.getElementById('selected-title').textContent = selectedSlug;
+      document.getElementById('error-msg').textContent = '';
+      const q = encodeURIComponent(document.getElementById('search').value || '');
+      const pts = await api(`api/devices/${selectedSlug}/points?q=${q}`);
+      const tbody = document.getElementById('points-body');
+      tbody.innerHTML = '';
+      pts.forEach(p => {
+        const tr = document.createElement('tr');
+        const valStr = p.last_value === null ? '—' : `${p.last_value}${p.unit ? ' ' + p.unit : ''}`;
+        const writeHtml = p.writable
+          ? `<input type="text" id="w-${p.point_slug}" style="min-width:80px;width:90px;" placeholder="valeur" />
+             <button onclick="writePoint('${p.point_slug}')">Écrire</button>`
+          : '<span style="color:var(--muted)">RO</span>';
+        tr.innerHTML = `
+          <td><code>${p.object_id}</code></td>
+          <td>${p.name}</td>
+          <td><span class="badge">${p.ha_component}</span></td>
+          <td>${valStr}</td>
+          <td>${p.last_source || '—'}</td>
+          <td><input type="checkbox" ${p.exposed ? 'checked' : ''} onchange="toggleExpose('${p.point_slug}', this.checked)" /></td>
+          <td>${writeHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function toggleExpose(pointSlug, exposed) {
+      await api(`api/devices/${selectedSlug}/points/${pointSlug}/expose`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({exposed})
+      });
+      await loadStatusAndDevices();
+    }
+
+    async function writePoint(pointSlug) {
+      document.getElementById('error-msg').textContent = '';
+      const val = document.getElementById(`w-${pointSlug}`).value;
+      try {
+        await api(`api/devices/${selectedSlug}/points/${pointSlug}/write`, {
+          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({payload: val})
+        });
+        await loadPoints();
+      } catch (e) {
+        document.getElementById('error-msg').textContent = e.message;
+      }
+    }
+
+    async function rescanSelected() {
+      if (!selectedSlug) return;
+      await api(`api/devices/${selectedSlug}/rescan`, { method: 'POST' });
+      await loadStatusAndDevices();
+      await loadPoints();
+    }
+
+    loadStatusAndDevices();
+  </script>
+</body>
+</html>
