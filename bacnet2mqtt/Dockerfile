@@ -1,5 +1,4 @@
-ARG BUILD_FROM=python:3.12-slim
-FROM ${BUILD_FROM}
+FROM docker.io/library/python:3.12-slim
 
 WORKDIR /app
 

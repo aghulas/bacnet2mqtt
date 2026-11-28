@@ -15,7 +15,7 @@ Passerelle **BACnet/IP ↔ MQTT** avec **MQTT Discovery Home Assistant** natif, 
 
 1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique → ⋮ → Dépôts**, ajouter l'URL du dépôt.
 2. Installer **bacnet2mqtt**, démarrer (détection automatique de Mosquitto via Supervisor) et ouvrir l'interface web dans la barre latérale.
-3. Pour des profils et appareils avancés, placer votre configuration dans `/config/bacnet2mqtt/config.yaml` (voir [examples/config.example.yaml](examples/config.example.yaml)).
+3. Pour des profils et appareils avancés, placer votre configuration dans `/config/bacnet2mqtt/config.yaml` (voir [examples/bacnet2mqtt.example.yml](examples/bacnet2mqtt.example.yml)).
 
 ## Convention des topics MQTT
 
